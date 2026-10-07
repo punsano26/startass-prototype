@@ -14371,6 +14371,10 @@ body:has(.chat-page-wrapper) {
   width: 100%;
 }
 
+.marketplace-layout:not(.is-search-active) #appSidebarContainer {
+  display: none;
+}
+
 .marketplace-layout.is-search-active {
   display: grid;
   grid-template-columns: 280px 1fr;

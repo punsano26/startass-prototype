@@ -448,3 +448,9 @@ When adding CSS properties to an existing class (e.g., adding `display: flex` to
 Select-String -Path "css\style.css" -Pattern "\.class-name"
 ```
 to confirm whether the selector already exists. If it does, edit it in place using `replace_file_content` on the existing lines.
+
+---
+
+## 14. Address Management Architecture (`pages/addresses.html` & `AddressFormModal`)
+
+For the complete specification of the Hybrid Address Management placement (`addresses.html`, Navbar dropdown, `MyProfileDetails.html`, and `Payment.html`), the 6-field `AddressFormModal` standard (including combined street-detail textarea and Thai cascading location selector), `startass_user_addresses` persistence, and Mobile/Tablet responsive guardrails, see [Address Management Reference](./references/address-management.md).

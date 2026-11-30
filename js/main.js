@@ -3389,6 +3389,9 @@ function initMyProfilePage() {
 
   // Populate Bank Details on Profile Page
   renderProfileBankAccount();
+
+  // Populate Default Shipping Address on Profile Page
+  renderProfileDefaultAddress();
 }
 
 function ensureUserPostedAuctionsSeeded() {
@@ -3885,6 +3888,990 @@ function copyFallbackAcc(text) {
     showToast('หมายเลขบัญชี: ' + text);
   }
   document.body.removeChild(textarea);
+}
+
+// ==========================================================================
+// ADDRESS MANAGEMENT ENGINE (ระบบจัดการที่อยู่จัดส่ง - 6 ฟิลด์หลัก)
+// Fields: ชื่อ-นามสกุล, เบอร์โทร, ที่อยู่ (จังหวัด/อำเภอ/ตำบล/รหัสไปรษณีย์),
+//         บ้านเลขที่/ซอย/หมู่/ถนน/แขวง, จุดสังเกต (optional), ที่ทำงาน หรือ บ้าน
+// ==========================================================================
+const USER_ADDRESSES_STORAGE_KEY = 'startass_user_addresses';
+
+const THAI_LOCATIONS = {
+  'กรุงเทพมหานคร': {
+    'วัฒนา': [
+      { subdistrict: 'คลองตันเหนือ', postalCode: '10110' },
+      { subdistrict: 'คลองเตยเหนือ', postalCode: '10110' },
+      { subdistrict: 'พระโขนงเหนือ', postalCode: '10110' }
+    ],
+    'บางรัก': [
+      { subdistrict: 'สีลม', postalCode: '10500' },
+      { subdistrict: 'สุริยวงศ์', postalCode: '10500' },
+      { subdistrict: 'บางรัก', postalCode: '10500' },
+      { subdistrict: 'มหาพฤฒาราม', postalCode: '10500' }
+    ],
+    'ปทุมวัน': [
+      { subdistrict: 'ปทุมวัน', postalCode: '10330' },
+      { subdistrict: 'ลุมพินี', postalCode: '10330' },
+      { subdistrict: 'วังใหม่', postalCode: '10330' },
+      { subdistrict: 'รองเมือง', postalCode: '10330' }
+    ],
+    'จตุจักร': [
+      { subdistrict: 'จตุจักร', postalCode: '10900' },
+      { subdistrict: 'ลาดยาว', postalCode: '10900' },
+      { subdistrict: 'จอมพล', postalCode: '10900' },
+      { subdistrict: 'จันทรเกษม', postalCode: '10900' }
+    ],
+    'ห้วยขวาง': [
+      { subdistrict: 'ห้วยขวาง', postalCode: '10310' },
+      { subdistrict: 'บางกะปิ', postalCode: '10310' },
+      { subdistrict: 'สามเสนนอก', postalCode: '10310' }
+    ],
+    'บางนา': [
+      { subdistrict: 'บางนาเหนือ', postalCode: '10260' },
+      { subdistrict: 'บางนาใต้', postalCode: '10260' }
+    ]
+  },
+  'นนทบุรี': {
+    'เมืองนนทบุรี': [
+      { subdistrict: 'สวนใหญ่', postalCode: '11000' },
+      { subdistrict: 'ตลาดขวัญ', postalCode: '11000' },
+      { subdistrict: 'บางเขน', postalCode: '11000' },
+      { subdistrict: 'ท่าทราย', postalCode: '11000' }
+    ],
+    'ปากเกร็ด': [
+      { subdistrict: 'ปากเกร็ด', postalCode: '11120' },
+      { subdistrict: 'บางพูด', postalCode: '11120' },
+      { subdistrict: 'บ้านใหม่', postalCode: '11120' },
+      { subdistrict: 'คลองเกลือ', postalCode: '11120' }
+    ],
+    'บางใหญ่': [
+      { subdistrict: 'เสาธงหิน', postalCode: '11140' },
+      { subdistrict: 'บางแม่นาง', postalCode: '11140' },
+      { subdistrict: 'บางใหญ่', postalCode: '11140' }
+    ]
+  },
+  'ปทุมธานี': {
+    'เมืองปทุมธานี': [
+      { subdistrict: 'บางปรอก', postalCode: '12000' },
+      { subdistrict: 'บ้านใหม่', postalCode: '12000' },
+      { subdistrict: 'หลักหก', postalCode: '12000' }
+    ],
+    'คลองหลวง': [
+      { subdistrict: 'คลองหนึ่ง', postalCode: '12120' },
+      { subdistrict: 'คลองสอง', postalCode: '12120' },
+      { subdistrict: 'คลองสาม', postalCode: '12120' }
+    ],
+    'ลำลูกกา': [
+      { subdistrict: 'คูคต', postalCode: '12130' },
+      { subdistrict: 'ลาดสวาย', postalCode: '12150' },
+      { subdistrict: 'บึงคำพร้อย', postalCode: '12150' }
+    ]
+  },
+  'สมุทรปราการ': {
+    'เมืองสมุทรปราการ': [
+      { subdistrict: 'ปากน้ำ', postalCode: '10270' },
+      { subdistrict: 'สำโรงเหนือ', postalCode: '10270' },
+      { subdistrict: 'บางเมือง', postalCode: '10270' }
+    ],
+    'บางพลี': [
+      { subdistrict: 'บางพลีใหญ่', postalCode: '10540' },
+      { subdistrict: 'บางแก้ว', postalCode: '10540' },
+      { subdistrict: 'ราชาเทวะ', postalCode: '10540' }
+    ]
+  },
+  'เชียงใหม่': {
+    'เมืองเชียงใหม่': [
+      { subdistrict: 'สุเทพ', postalCode: '50200' },
+      { subdistrict: 'ศรีภูมิ', postalCode: '50200' },
+      { subdistrict: 'ช้างเผือก', postalCode: '50300' },
+      { subdistrict: 'วัดเกต', postalCode: '50000' }
+    ],
+    'แม่ริม': [
+      { subdistrict: 'ริมใต้', postalCode: '50180' },
+      { subdistrict: 'ดอนแก้ว', postalCode: '50180' }
+    ],
+    'สันทราย': [
+      { subdistrict: 'สันทรายหลวง', postalCode: '50210' },
+      { subdistrict: 'หนองจ๊อม', postalCode: '50210' }
+    ]
+  },
+  'ชลบุรี': {
+    'เมืองชลบุรี': [
+      { subdistrict: 'แสนสุข', postalCode: '20130' },
+      { subdistrict: 'บ้านสวน', postalCode: '20000' },
+      { subdistrict: 'บางปลาสร้อย', postalCode: '20000' }
+    ],
+    'บางละมุง': [
+      { subdistrict: 'หนองปรือ', postalCode: '20150' },
+      { subdistrict: 'นาเกลือ', postalCode: '20150' }
+    ],
+    'ศรีราชา': [
+      { subdistrict: 'ศรีราชา', postalCode: '20110' },
+      { subdistrict: 'สุรศักดิ์', postalCode: '20110' }
+    ]
+  },
+  'ภูเก็ต': {
+    'เมืองภูเก็ต': [
+      { subdistrict: 'ตลาดใหญ่', postalCode: '83000' },
+      { subdistrict: 'ตลาดเหนือ', postalCode: '83000' },
+      { subdistrict: 'วิชิต', postalCode: '83000' },
+      { subdistrict: 'ราไวย์', postalCode: '83130' }
+    ],
+    'กะทู้': [
+      { subdistrict: 'ป่าตอง', postalCode: '83150' },
+      { subdistrict: 'กะทู้', postalCode: '83120' }
+    ]
+  },
+  'ขอนแก่น': {
+    'เมืองขอนแก่น': [
+      { subdistrict: 'ในเมือง', postalCode: '40000' },
+      { subdistrict: 'ศิลา', postalCode: '40000' },
+      { subdistrict: 'บ้านเป็ด', postalCode: '40000' }
+    ]
+  },
+  'นครราชสีมา': {
+    'เมืองนครราชสีมา': [
+      { subdistrict: 'ในเมือง', postalCode: '30000' },
+      { subdistrict: 'โพธิ์กลาง', postalCode: '30000' },
+      { subdistrict: 'จอหอ', postalCode: '30310' }
+    ],
+    'ปากช่อง': [
+      { subdistrict: 'ปากช่อง', postalCode: '30130' },
+      { subdistrict: 'หมูสี', postalCode: '30130' }
+    ]
+  },
+  'สงขลา': {
+    'หาดใหญ่': [
+      { subdistrict: 'หาดใหญ่', postalCode: '90110' },
+      { subdistrict: 'คอหงส์', postalCode: '90110' },
+      { subdistrict: 'คลองแห', postalCode: '90110' }
+    ],
+    'เมืองสงขลา': [
+      { subdistrict: 'บ่อยาง', postalCode: '90000' },
+      { subdistrict: 'เขารูปช้าง', postalCode: '90000' }
+    ]
+  }
+};
+
+const CUSTOM_PROVINCE_VALUE = '__custom__';
+
+const DEFAULT_USER_ADDRESSES = [
+  {
+    id: 'addr-01',
+    fullName: 'Alexander Sterling',
+    phone: '089-294-8190',
+    province: 'กรุงเทพมหานคร',
+    district: 'วัฒนา',
+    subdistrict: 'คลองตันเหนือ',
+    postalCode: '10110',
+    streetDetail: '88/12 ซอยสุขุมวิท 55 (ทองหล่อ) ถนนสุขุมวิท แขวงคลองตันเหนือ',
+    landmark: 'ใกล้ BTS ทองหล่อ ทางออก 3 อาคารกระจกสีดำ',
+    type: 'home',
+    isDefault: true
+  },
+  {
+    id: 'addr-02',
+    fullName: 'Alexander Sterling (ฝ่ายรับพัสดุ)',
+    phone: '02-631-8890',
+    province: 'กรุงเทพมหานคร',
+    district: 'บางรัก',
+    subdistrict: 'สีลม',
+    postalCode: '10500',
+    streetDetail: '99 ชั้น 18 อาคารสีลมคอมเพล็กซ์ ถนนสีลม แขวงสีลม',
+    landmark: 'ติด BTS ศาลาแดง ฝั่งทางเชื่อมชั้น 2',
+    type: 'work',
+    isDefault: false
+  }
+];
+
+let addressFilterTab = 'all';
+let addressSearchQuery = '';
+let addressModalOptions = {};
+let selectedPaymentAddressId = null;
+
+function sanitizeAddrText(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function loadUserAddresses() {
+  try {
+    const raw = localStorage.getItem(USER_ADDRESSES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    // fallback to defaults
+  }
+  const seeded = DEFAULT_USER_ADDRESSES.map(a => Object.assign({}, a));
+  saveUserAddresses(seeded);
+  return seeded;
+}
+
+function saveUserAddresses(list) {
+  const normalized = Array.isArray(list) ? list : [];
+  if (normalized.length > 0 && !normalized.some(a => a.isDefault)) {
+    normalized[0].isDefault = true;
+  }
+  try {
+    localStorage.setItem(USER_ADDRESSES_STORAGE_KEY, JSON.stringify(normalized));
+  } catch (e) {
+    // ignore storage quota errors in private mode
+  }
+  return normalized;
+}
+
+function getDefaultUserAddress() {
+  const list = loadUserAddresses();
+  if (list.length === 0) return null;
+  return list.find(a => a.isDefault) || list[0];
+}
+
+function formatAddressFullString(addr) {
+  if (!addr) return '';
+  const parts = [];
+  if (addr.streetDetail) parts.push(addr.streetDetail.trim());
+  const isBkk = addr.province === 'กรุงเทพมหานคร';
+  const subLabel = addr.subdistrict ? `${isBkk ? 'แขวง' : 'ต.'}${addr.subdistrict}` : '';
+  const distLabel = addr.district ? `${isBkk ? 'เขต' : 'อ.'}${addr.district}` : '';
+  const provLabel = addr.province ? `${isBkk ? '' : 'จ.'}${addr.province}` : '';
+  const tail = [subLabel, distLabel, provLabel, addr.postalCode].filter(Boolean).join(' ');
+  if (tail) parts.push(tail);
+  return parts.join(', ');
+}
+
+function setDefaultUserAddress(id) {
+  const list = loadUserAddresses();
+  let changed = false;
+  const updated = list.map(item => {
+    const isMatch = item.id === id;
+    if (isMatch) changed = true;
+    return Object.assign({}, item, { isDefault: isMatch });
+  });
+  if (!changed) return;
+  saveUserAddresses(updated);
+  renderAddressesList();
+  renderProfileDefaultAddress();
+  renderPaymentShippingAddress();
+  showToast('ตั้งเป็นที่อยู่จัดส่งเริ่มต้นเรียบร้อยแล้ว');
+}
+
+function deleteUserAddress(id) {
+  const list = loadUserAddresses();
+  const target = list.find(a => a.id === id);
+  if (!target) return;
+  if (!confirm(`ต้องการลบที่อยู่ของ "${target.fullName}" ออกจากรายการหรือไม่?`)) {
+    return;
+  }
+  const remaining = list.filter(a => a.id !== id);
+  if (remaining.length > 0 && !remaining.some(a => a.isDefault)) {
+    remaining[0].isDefault = true;
+  }
+  saveUserAddresses(remaining);
+  if (selectedPaymentAddressId === id) {
+    selectedPaymentAddressId = remaining.length > 0 ? (remaining.find(a => a.isDefault) || remaining[0]).id : null;
+  }
+  renderAddressesList();
+  renderProfileDefaultAddress();
+  renderPaymentShippingAddress();
+  showToast('ลบที่อยู่เรียบร้อยแล้ว');
+}
+
+function initAddressesPage() {
+  const container = document.getElementById('addressesPageContainer');
+  if (!container) return;
+  renderAddressesList();
+}
+
+function setAddressFilterTab(tab) {
+  addressFilterTab = tab || 'all';
+  document.querySelectorAll('#addressFilterTabs .address-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === addressFilterTab);
+  });
+  renderAddressesList();
+}
+
+function filterAddressesSearch(query) {
+  addressSearchQuery = (query || '').trim().toLowerCase();
+  renderAddressesList();
+}
+
+function renderAddressesList() {
+  const grid = document.getElementById('addressesGrid');
+  const emptyState = document.getElementById('addressesEmptyState');
+  if (!grid) return;
+
+  const allAddresses = loadUserAddresses();
+
+  // Sort default first
+  const sorted = [...allAddresses].sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
+
+  const homeCount = sorted.filter(a => a.type === 'home').length;
+  const workCount = sorted.filter(a => a.type === 'work').length;
+
+  const countBadge = document.getElementById('addressCountBadge');
+  const countAllEl = document.getElementById('addrCountAll');
+  const countHomeEl = document.getElementById('addrCountHome');
+  const countWorkEl = document.getElementById('addrCountWork');
+
+  if (countBadge) countBadge.textContent = `${sorted.length} ที่อยู่`;
+  if (countAllEl) countAllEl.textContent = sorted.length;
+  if (countHomeEl) countHomeEl.textContent = homeCount;
+  if (countWorkEl) countWorkEl.textContent = workCount;
+
+  const filtered = sorted.filter(addr => {
+    if (addressFilterTab !== 'all' && addr.type !== addressFilterTab) return false;
+    if (addressSearchQuery) {
+      const hay = [
+        addr.fullName,
+        addr.phone,
+        addr.province,
+        addr.district,
+        addr.subdistrict,
+        addr.postalCode,
+        addr.streetDetail,
+        addr.landmark
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(addressSearchQuery)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '';
+    grid.style.display = 'none';
+    if (emptyState) emptyState.style.display = 'block';
+    return;
+  }
+
+  grid.style.display = 'grid';
+  if (emptyState) emptyState.style.display = 'none';
+
+  grid.innerHTML = filtered.map(addr => {
+    const isWork = addr.type === 'work';
+    const typeClass = isWork ? 'type-work' : 'type-home';
+    const typeIcon = isWork ? 'fa-building' : 'fa-house';
+    const typeLabel = isWork ? 'ที่ทำงาน' : 'บ้าน';
+    const fullAddr = formatAddressFullString(addr);
+
+    return `
+      <article class="address-card ${addr.isDefault ? 'is-default' : ''}" data-addr-id="${sanitizeAddrText(addr.id)}">
+        <div class="address-card-top">
+          <div class="address-card-badges">
+            <span class="address-type-badge ${typeClass}">
+              <i class="fa-solid ${typeIcon}"></i> ${typeLabel}
+            </span>
+            ${addr.isDefault ? '<span class="address-default-badge"><i class="fa-solid fa-star"></i> ค่าเริ่มต้น</span>' : ''}
+          </div>
+          <div class="address-card-quick-icons">
+            <button type="button" class="btn-addr-icon" onclick="openAddressFormModal('${sanitizeAddrText(addr.id)}')" title="แก้ไขที่อยู่" aria-label="แก้ไขที่อยู่">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+            <button type="button" class="btn-addr-icon btn-addr-delete" onclick="deleteUserAddress('${sanitizeAddrText(addr.id)}')" title="ลบที่อยู่" aria-label="ลบที่อยู่">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="address-card-body">
+          <div class="address-recipient-row">
+            <h3 class="address-recipient-name">${sanitizeAddrText(addr.fullName)}</h3>
+            <span class="address-recipient-phone">
+              <i class="fa-solid fa-phone"></i> ${sanitizeAddrText(addr.phone)}
+            </span>
+          </div>
+          <p class="address-full-text">${sanitizeAddrText(fullAddr)}</p>
+          ${addr.landmark ? `
+            <div class="address-landmark-note">
+              <i class="fa-solid fa-map-pin"></i>
+              <span>จุดสังเกต: ${sanitizeAddrText(addr.landmark)}</span>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="address-card-footer">
+          ${addr.isDefault ? `
+            <span class="address-default-active-text">
+              <i class="fa-solid fa-circle-check"></i> ใช้เป็นที่อยู่จัดส่งเริ่มต้น
+            </span>
+          ` : `
+            <button type="button" class="btn-addr-set-default" onclick="setDefaultUserAddress('${sanitizeAddrText(addr.id)}')">
+              <i class="fa-regular fa-star"></i> ตั้งเป็นค่าเริ่มต้น
+            </button>
+          `}
+          <button type="button" class="btn-addr-edit-text" onclick="openAddressFormModal('${sanitizeAddrText(addr.id)}')">
+            <i class="fa-solid fa-pen"></i> แก้ไขข้อมูล
+          </button>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function populateProvinceOptions() {
+  const provSel = document.getElementById('addrProvince');
+  if (!provSel) return;
+
+  const provinces = Object.keys(THAI_LOCATIONS);
+  let html = '<option value="">-- เลือกจังหวัด --</option>';
+  provinces.forEach(p => {
+    html += `<option value="${sanitizeAddrText(p)}">${sanitizeAddrText(p)}</option>`;
+  });
+  html += `<option value="${CUSTOM_PROVINCE_VALUE}">อื่นๆ (ระบุจังหวัด/อำเภอ/ตำบลเอง)</option>`;
+  provSel.innerHTML = html;
+}
+
+function toggleCustomLocationFields(isCustom) {
+  const customGroup = document.getElementById('addrCustomLocationGroup');
+  const distSel = document.getElementById('addrDistrict');
+  const subSel = document.getElementById('addrSubdistrict');
+  const customProv = document.getElementById('addrCustomProvince');
+  const customDist = document.getElementById('addrCustomDistrict');
+  const customSub = document.getElementById('addrCustomSubdistrict');
+
+  if (customGroup) customGroup.style.display = isCustom ? 'grid' : 'none';
+
+  if (distSel) {
+    distSel.required = !isCustom;
+    if (isCustom) {
+      distSel.innerHTML = '<option value="__custom__">ระบุเองด้านล่าง</option>';
+      distSel.disabled = true;
+    }
+  }
+  if (subSel) {
+    subSel.required = !isCustom;
+    if (isCustom) {
+      subSel.innerHTML = '<option value="__custom__">ระบุเองด้านล่าง</option>';
+      subSel.disabled = true;
+    }
+  }
+
+  [customProv, customDist, customSub].forEach(el => {
+    if (el) el.required = isCustom;
+  });
+}
+
+function handleAddrProvinceChange(preselectDistrict, preselectSubdistrict) {
+  const provSel = document.getElementById('addrProvince');
+  const distSel = document.getElementById('addrDistrict');
+  const subSel = document.getElementById('addrSubdistrict');
+  const postalInput = document.getElementById('addrPostalCode');
+
+  if (!provSel || !distSel || !subSel) return;
+  const provVal = provSel.value;
+
+  if (provVal === CUSTOM_PROVINCE_VALUE) {
+    toggleCustomLocationFields(true);
+    updateAddressLivePreview();
+    return;
+  }
+
+  toggleCustomLocationFields(false);
+
+  if (!provVal || !THAI_LOCATIONS[provVal]) {
+    distSel.innerHTML = '<option value="">-- เลือกอำเภอ/เขต --</option>';
+    distSel.disabled = true;
+    subSel.innerHTML = '<option value="">-- เลือกตำบล/แขวง --</option>';
+    subSel.disabled = true;
+    if (postalInput && !preselectDistrict) postalInput.value = '';
+    updateAddressLivePreview();
+    return;
+  }
+
+  const districts = Object.keys(THAI_LOCATIONS[provVal]);
+  let distHtml = '<option value="">-- เลือกอำเภอ/เขต --</option>';
+  districts.forEach(d => {
+    distHtml += `<option value="${sanitizeAddrText(d)}">${sanitizeAddrText(d)}</option>`;
+  });
+  distSel.innerHTML = distHtml;
+  distSel.disabled = false;
+
+  if (preselectDistrict && THAI_LOCATIONS[provVal][preselectDistrict]) {
+    distSel.value = preselectDistrict;
+    handleAddrDistrictChange(preselectSubdistrict);
+  } else {
+    subSel.innerHTML = '<option value="">-- เลือกตำบล/แขวง --</option>';
+    subSel.disabled = true;
+    if (postalInput) postalInput.value = '';
+    updateAddressLivePreview();
+  }
+}
+
+function handleAddrDistrictChange(preselectSubdistrict) {
+  const provSel = document.getElementById('addrProvince');
+  const distSel = document.getElementById('addrDistrict');
+  const subSel = document.getElementById('addrSubdistrict');
+  const postalInput = document.getElementById('addrPostalCode');
+
+  if (!provSel || !distSel || !subSel) return;
+  const provVal = provSel.value;
+  const distVal = distSel.value;
+
+  if (!provVal || !distVal || !THAI_LOCATIONS[provVal] || !THAI_LOCATIONS[provVal][distVal]) {
+    subSel.innerHTML = '<option value="">-- เลือกตำบล/แขวง --</option>';
+    subSel.disabled = true;
+    if (postalInput && !preselectSubdistrict) postalInput.value = '';
+    updateAddressLivePreview();
+    return;
+  }
+
+  const subdistricts = THAI_LOCATIONS[provVal][distVal];
+  let subHtml = '<option value="">-- เลือกตำบล/แขวง --</option>';
+  subdistricts.forEach(item => {
+    subHtml += `<option value="${sanitizeAddrText(item.subdistrict)}" data-postal="${sanitizeAddrText(item.postalCode)}">${sanitizeAddrText(item.subdistrict)}</option>`;
+  });
+  subSel.innerHTML = subHtml;
+  subSel.disabled = false;
+
+  if (preselectSubdistrict) {
+    subSel.value = preselectSubdistrict;
+    handleAddrSubdistrictChange();
+  } else {
+    if (postalInput) postalInput.value = '';
+    updateAddressLivePreview();
+  }
+}
+
+function handleAddrSubdistrictChange() {
+  const subSel = document.getElementById('addrSubdistrict');
+  const postalInput = document.getElementById('addrPostalCode');
+  if (subSel && postalInput) {
+    const selectedOpt = subSel.options[subSel.selectedIndex];
+    const postal = selectedOpt ? selectedOpt.getAttribute('data-postal') : '';
+    if (postal) {
+      postalInput.value = postal;
+    }
+  }
+  updateAddressLivePreview();
+}
+
+function selectAddressType(type) {
+  const normalized = type === 'work' ? 'work' : 'home';
+  const hiddenInput = document.getElementById('addrType');
+  const btnHome = document.getElementById('addrTypeBtnHome');
+  const btnWork = document.getElementById('addrTypeBtnWork');
+
+  if (hiddenInput) hiddenInput.value = normalized;
+  if (btnHome) {
+    btnHome.classList.toggle('active', normalized === 'home');
+    btnHome.setAttribute('aria-pressed', normalized === 'home' ? 'true' : 'false');
+  }
+  if (btnWork) {
+    btnWork.classList.toggle('active', normalized === 'work');
+    btnWork.setAttribute('aria-pressed', normalized === 'work' ? 'true' : 'false');
+  }
+  updateAddressLivePreview();
+}
+
+function formatThaiPhoneInput(input) {
+  if (!input) return;
+  let digits = input.value.replace(/\D/g, '').slice(0, 10);
+
+  if (digits.startsWith('02') || digits.startsWith('03') || digits.startsWith('04') || digits.startsWith('05') || digits.startsWith('07')) {
+    if (digits.length > 9) digits = digits.slice(0, 9);
+    if (digits.length <= 2) {
+      input.value = digits;
+    } else if (digits.length <= 5) {
+      input.value = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    } else {
+      input.value = `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`;
+    }
+    return;
+  }
+
+  if (digits.length <= 3) {
+    input.value = digits;
+  } else if (digits.length <= 6) {
+    input.value = `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  } else {
+    input.value = `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+}
+
+function getSelectedLocationValuesFromForm() {
+  const provSel = document.getElementById('addrProvince');
+  const distSel = document.getElementById('addrDistrict');
+  const subSel = document.getElementById('addrSubdistrict');
+  const postalInput = document.getElementById('addrPostalCode');
+
+  const isCustom = provSel && provSel.value === CUSTOM_PROVINCE_VALUE;
+  if (isCustom) {
+    return {
+      isCustom: true,
+      province: (document.getElementById('addrCustomProvince')?.value || '').trim(),
+      district: (document.getElementById('addrCustomDistrict')?.value || '').trim(),
+      subdistrict: (document.getElementById('addrCustomSubdistrict')?.value || '').trim(),
+      postalCode: (postalInput?.value || '').trim()
+    };
+  }
+
+  return {
+    isCustom: false,
+    province: provSel ? provSel.value : '',
+    district: distSel && !distSel.disabled ? distSel.value : '',
+    subdistrict: subSel && !subSel.disabled ? subSel.value : '',
+    postalCode: (postalInput?.value || '').trim()
+  };
+}
+
+function updateAddressLivePreview() {
+  const typeVal = (document.getElementById('addrType')?.value || 'home') === 'work' ? 'work' : 'home';
+  const fullName = (document.getElementById('addrFullName')?.value || '').trim();
+  const phone = (document.getElementById('addrPhone')?.value || '').trim();
+  const streetDetail = (document.getElementById('addrStreetDetail')?.value || '').trim();
+  const landmark = (document.getElementById('addrLandmark')?.value || '').trim();
+  const loc = getSelectedLocationValuesFromForm();
+
+  const badgeEl = document.getElementById('addrPreviewTypeBadge');
+  const nameEl = document.getElementById('addrPreviewName');
+  const phoneEl = document.getElementById('addrPreviewPhone');
+  const addrEl = document.getElementById('addrPreviewAddress');
+  const landmarkWrap = document.getElementById('addrPreviewLandmark');
+
+  if (badgeEl) {
+    badgeEl.className = `address-type-badge ${typeVal === 'work' ? 'type-work' : 'type-home'}`;
+    badgeEl.innerHTML = typeVal === 'work'
+      ? '<i class="fa-solid fa-building"></i> ที่ทำงาน'
+      : '<i class="fa-solid fa-house"></i> บ้าน';
+  }
+  if (nameEl) nameEl.textContent = fullName || 'ชื่อ-นามสกุลผู้รับ';
+  if (phoneEl) phoneEl.textContent = phone || '0XX-XXX-XXXX';
+
+  if (addrEl) {
+    const formatted = formatAddressFullString({
+      streetDetail: streetDetail || 'บ้านเลขที่ ซอย หมู่ ถนน แขวง',
+      subdistrict: loc.subdistrict || 'ตำบล/แขวง',
+      district: loc.district || 'อำเภอ/เขต',
+      province: loc.province || 'จังหวัด',
+      postalCode: loc.postalCode || 'รหัสไปรษณีย์'
+    });
+    addrEl.textContent = formatted;
+  }
+
+  if (landmarkWrap) {
+    if (landmark) {
+      landmarkWrap.style.display = 'flex';
+      const span = landmarkWrap.querySelector('span');
+      if (span) span.textContent = `จุดสังเกต: ${landmark}`;
+    } else {
+      landmarkWrap.style.display = 'none';
+    }
+  }
+}
+
+function openAddressFormModal(editId, options) {
+  if (typeof AddressFormModal !== 'undefined' && !document.getElementById('addressFormModal')) {
+    AddressFormModal.mount();
+  }
+  const modal = document.getElementById('addressFormModal');
+  if (!modal) return;
+
+  addressModalOptions = options || {};
+  populateProvinceOptions();
+
+  const form = document.getElementById('addressForm');
+  if (form) form.reset();
+
+  const titleEl = document.getElementById('addressFormModalTitleText');
+  const editIdInput = document.getElementById('addrEditId');
+  const fullNameInput = document.getElementById('addrFullName');
+  const phoneInput = document.getElementById('addrPhone');
+  const provSel = document.getElementById('addrProvince');
+  const postalInput = document.getElementById('addrPostalCode');
+  const streetInput = document.getElementById('addrStreetDetail');
+  const landmarkInput = document.getElementById('addrLandmark');
+  const defaultChk = document.getElementById('addrIsDefault');
+
+  const addresses = loadUserAddresses();
+  const existing = editId ? addresses.find(a => a.id === editId) : null;
+
+  if (existing) {
+    if (titleEl) titleEl.textContent = 'แก้ไขที่อยู่จัดส่ง';
+    if (editIdInput) editIdInput.value = existing.id;
+    if (fullNameInput) fullNameInput.value = existing.fullName || '';
+    if (phoneInput) phoneInput.value = existing.phone || '';
+    if (streetInput) streetInput.value = existing.streetDetail || '';
+    if (landmarkInput) landmarkInput.value = existing.landmark || '';
+    if (defaultChk) defaultChk.checked = Boolean(existing.isDefault);
+    selectAddressType(existing.type || 'home');
+
+    const hasPresetLocation = existing.province &&
+      THAI_LOCATIONS[existing.province] &&
+      THAI_LOCATIONS[existing.province][existing.district] &&
+      THAI_LOCATIONS[existing.province][existing.district].some(s => s.subdistrict === existing.subdistrict);
+
+    if (hasPresetLocation && provSel) {
+      provSel.value = existing.province;
+      handleAddrProvinceChange(existing.district, existing.subdistrict);
+      if (postalInput && existing.postalCode) postalInput.value = existing.postalCode;
+    } else if (provSel) {
+      provSel.value = CUSTOM_PROVINCE_VALUE;
+      toggleCustomLocationFields(true);
+      const cp = document.getElementById('addrCustomProvince');
+      const cd = document.getElementById('addrCustomDistrict');
+      const cs = document.getElementById('addrCustomSubdistrict');
+      if (cp) cp.value = existing.province || '';
+      if (cd) cd.value = existing.district || '';
+      if (cs) cs.value = existing.subdistrict || '';
+      if (postalInput) postalInput.value = existing.postalCode || '';
+    }
+  } else {
+    if (titleEl) titleEl.textContent = 'เพิ่มที่อยู่จัดส่งใหม่';
+    if (editIdInput) editIdInput.value = '';
+    const profile = typeof loadMyProfile === 'function' ? loadMyProfile() : currentUser;
+    if (fullNameInput && profile && profile.fullName) {
+      fullNameInput.value = profile.fullName;
+    }
+    toggleCustomLocationFields(false);
+    handleAddrProvinceChange();
+    selectAddressType('home');
+    if (defaultChk) defaultChk.checked = addresses.length === 0;
+  }
+
+  updateAddressLivePreview();
+  modal.classList.add('open');
+
+  if (fullNameInput) {
+    setTimeout(() => fullNameInput.focus(), 120);
+  }
+}
+
+function closeAddressFormModal() {
+  const modal = document.getElementById('addressFormModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function handleSaveAddressForm(event) {
+  if (event) event.preventDefault();
+
+  const editId = (document.getElementById('addrEditId')?.value || '').trim();
+  const fullName = (document.getElementById('addrFullName')?.value || '').trim();
+  const phone = (document.getElementById('addrPhone')?.value || '').trim();
+  const streetDetail = (document.getElementById('addrStreetDetail')?.value || '').trim();
+  const landmark = (document.getElementById('addrLandmark')?.value || '').trim();
+  const type = (document.getElementById('addrType')?.value || 'home') === 'work' ? 'work' : 'home';
+  const isDefaultChecked = Boolean(document.getElementById('addrIsDefault')?.checked);
+  const loc = getSelectedLocationValuesFromForm();
+
+  if (!fullName) {
+    showToast('กรุณาระบุชื่อ-นามสกุลผู้รับ');
+    return;
+  }
+  const phoneDigits = phone.replace(/\D/g, '');
+  if (phoneDigits.length < 9 || phoneDigits.length > 10) {
+    showToast('กรุณาระบุเบอร์โทรศัพท์ให้ครบ 9-10 หลัก');
+    return;
+  }
+  if (!loc.province || !loc.district || !loc.subdistrict || !/^\d{5}$/.test(loc.postalCode)) {
+    showToast('กรุณาเลือกหรือกรอกจังหวัด อำเภอ ตำบล และรหัสไปรษณีย์ 5 หลักให้ครบถ้วน');
+    return;
+  }
+  if (!streetDetail) {
+    showToast('กรุณาระบุบ้านเลขที่ ซอย หมู่ ถนน แขวง');
+    return;
+  }
+
+  let list = loadUserAddresses();
+  const makeDefault = isDefaultChecked || list.length === 0;
+
+  if (makeDefault) {
+    list = list.map(a => Object.assign({}, a, { isDefault: false }));
+  }
+
+  let savedId = editId;
+  if (editId) {
+    list = list.map(a => {
+      if (a.id !== editId) return a;
+      return Object.assign({}, a, {
+        fullName,
+        phone,
+        province: loc.province,
+        district: loc.district,
+        subdistrict: loc.subdistrict,
+        postalCode: loc.postalCode,
+        streetDetail,
+        landmark,
+        type,
+        isDefault: makeDefault
+      });
+    });
+  } else {
+    savedId = 'addr-' + Date.now();
+    list.unshift({
+      id: savedId,
+      fullName,
+      phone,
+      province: loc.province,
+      district: loc.district,
+      subdistrict: loc.subdistrict,
+      postalCode: loc.postalCode,
+      streetDetail,
+      landmark,
+      type,
+      isDefault: makeDefault
+    });
+  }
+
+  saveUserAddresses(list);
+
+  if (addressModalOptions && addressModalOptions.onSaveRefreshPayment) {
+    selectedPaymentAddressId = savedId;
+  }
+
+  closeAddressFormModal();
+  renderAddressesList();
+  renderProfileDefaultAddress();
+  renderPaymentShippingAddress();
+  showToast(editId ? 'อัปเดตข้อมูลที่อยู่เรียบร้อยแล้ว!' : 'เพิ่มที่อยู่จัดส่งใหม่เรียบร้อยแล้ว!');
+}
+
+function renderProfileDefaultAddress() {
+  const card = document.getElementById('myProfileAddressCard');
+  const pillText = document.getElementById('myProfileAddressPillText');
+  const addr = getDefaultUserAddress();
+
+  if (pillText) {
+    pillText.textContent = addr ? `${addr.province} (${addr.type === 'work' ? 'ที่ทำงาน' : 'บ้าน'})` : 'เพิ่มที่อยู่จัดส่ง';
+  }
+  if (!card) return;
+
+  const badgeEl = document.getElementById('profileAddrTypeBadge');
+  const defaultBadgeEl = document.getElementById('profileAddrDefaultBadge');
+  const nameEl = document.getElementById('profileAddrFullName');
+  const phoneEl = document.getElementById('profileAddrPhone');
+  const fullTextEl = document.getElementById('profileAddrFullText');
+  const landmarkEl = document.getElementById('profileAddrLandmark');
+
+  if (!addr) {
+    if (badgeEl) {
+      badgeEl.className = 'address-type-badge type-home';
+      badgeEl.innerHTML = '<i class="fa-solid fa-location-dot"></i> ยังไม่มีที่อยู่';
+    }
+    if (defaultBadgeEl) defaultBadgeEl.style.display = 'none';
+    if (nameEl) nameEl.textContent = 'ยังไม่ได้เพิ่มที่อยู่จัดส่ง';
+    if (phoneEl) phoneEl.style.display = 'none';
+    if (fullTextEl) fullTextEl.textContent = 'กดปุ่ม "จัดการที่อยู่" เพื่อเพิ่มที่อยู่บ้านหรือที่ทำงานของคุณ';
+    if (landmarkEl) landmarkEl.style.display = 'none';
+    return;
+  }
+
+  const isWork = addr.type === 'work';
+  if (badgeEl) {
+    badgeEl.className = `address-type-badge ${isWork ? 'type-work' : 'type-home'}`;
+    badgeEl.innerHTML = isWork
+      ? '<i class="fa-solid fa-building"></i> ที่ทำงาน'
+      : '<i class="fa-solid fa-house"></i> บ้าน';
+  }
+  if (defaultBadgeEl) defaultBadgeEl.style.display = 'inline-flex';
+  if (nameEl) nameEl.textContent = addr.fullName;
+  if (phoneEl) {
+    phoneEl.style.display = 'inline-flex';
+    phoneEl.innerHTML = `<i class="fa-solid fa-phone"></i> ${sanitizeAddrText(addr.phone)}`;
+  }
+  if (fullTextEl) fullTextEl.textContent = formatAddressFullString(addr);
+  if (landmarkEl) {
+    if (addr.landmark) {
+      landmarkEl.style.display = 'flex';
+      landmarkEl.innerHTML = `<i class="fa-solid fa-map-pin"></i> <span>จุดสังเกต: ${sanitizeAddrText(addr.landmark)}</span>`;
+    } else {
+      landmarkEl.style.display = 'none';
+    }
+  }
+}
+
+function renderPaymentShippingAddress() {
+  const bodyEl = document.getElementById('paymentSelectedAddressBody');
+  const pickerEl = document.getElementById('paymentAddressSelectorList');
+  const toggleBtn = document.getElementById('btnTogglePaymentAddrPicker');
+  if (!bodyEl) return;
+
+  const list = loadUserAddresses();
+  if (list.length === 0) {
+    bodyEl.innerHTML = `
+      <div class="payment-addr-empty">
+        <p><i class="fa-solid fa-circle-info"></i> คุณยังไม่มีที่อยู่จัดส่งที่บันทึกไว้</p>
+        <button type="button" class="btn-payment-addr-action btn-payment-addr-add" onclick="openAddressFormModal(null, { onSaveRefreshPayment: true })">
+          <i class="fa-solid fa-plus"></i> เพิ่มที่อยู่จัดส่งตอนนี้
+        </button>
+      </div>
+    `;
+    if (pickerEl) pickerEl.style.display = 'none';
+    if (toggleBtn) toggleBtn.style.display = 'none';
+    return;
+  }
+
+  let activeAddr = list.find(a => a.id === selectedPaymentAddressId) || list.find(a => a.isDefault) || list[0];
+  selectedPaymentAddressId = activeAddr.id;
+
+  const isWork = activeAddr.type === 'work';
+  const typeClass = isWork ? 'type-work' : 'type-home';
+  const typeIcon = isWork ? 'fa-building' : 'fa-house';
+  const typeLabel = isWork ? 'ที่ทำงาน' : 'บ้าน';
+
+  bodyEl.innerHTML = `
+    <div class="payment-addr-summary">
+      <div class="payment-addr-meta-row">
+        <span class="address-type-badge ${typeClass}">
+          <i class="fa-solid ${typeIcon}"></i> ${typeLabel}
+        </span>
+        ${activeAddr.isDefault ? '<span class="address-default-badge"><i class="fa-solid fa-star"></i> ค่าเริ่มต้น</span>' : ''}
+        <strong class="payment-addr-name">${sanitizeAddrText(activeAddr.fullName)}</strong>
+        <span class="payment-addr-phone"><i class="fa-solid fa-phone"></i> ${sanitizeAddrText(activeAddr.phone)}</span>
+      </div>
+      <p class="payment-addr-full">${sanitizeAddrText(formatAddressFullString(activeAddr))}</p>
+      ${activeAddr.landmark ? `
+        <p class="payment-addr-landmark"><i class="fa-solid fa-map-pin"></i> จุดสังเกต: ${sanitizeAddrText(activeAddr.landmark)}</p>
+      ` : ''}
+    </div>
+  `;
+
+  if (toggleBtn) {
+    toggleBtn.style.display = list.length > 1 ? 'inline-flex' : 'none';
+  }
+
+  if (pickerEl) {
+    pickerEl.innerHTML = list.map(item => {
+      const selected = item.id === activeAddr.id;
+      const itemIsWork = item.type === 'work';
+      return `
+        <button type="button" class="payment-address-option ${selected ? 'active' : ''}" onclick="selectPaymentShippingAddress('${sanitizeAddrText(item.id)}')">
+          <div class="payment-addr-opt-top">
+            <span class="address-type-badge ${itemIsWork ? 'type-work' : 'type-home'}">
+              <i class="fa-solid ${itemIsWork ? 'fa-building' : 'fa-house'}"></i> ${itemIsWork ? 'ที่ทำงาน' : 'บ้าน'}
+            </span>
+            <strong>${sanitizeAddrText(item.fullName)}</strong>
+            <span class="payment-addr-opt-phone">${sanitizeAddrText(item.phone)}</span>
+            ${selected ? '<span class="payment-addr-opt-check"><i class="fa-solid fa-circle-check"></i> เลือกอยู่</span>' : ''}
+          </div>
+          <div class="payment-addr-opt-text">${sanitizeAddrText(formatAddressFullString(item))}</div>
+        </button>
+      `;
+    }).join('');
+  }
+}
+
+function togglePaymentAddressPicker() {
+  const pickerEl = document.getElementById('paymentAddressSelectorList');
+  if (!pickerEl) return;
+  const isOpen = pickerEl.style.display === 'flex';
+  pickerEl.style.display = isOpen ? 'none' : 'flex';
+}
+
+function selectPaymentShippingAddress(id) {
+  selectedPaymentAddressId = id;
+  const pickerEl = document.getElementById('paymentAddressSelectorList');
+  if (pickerEl) pickerEl.style.display = 'none';
+  renderPaymentShippingAddress();
+  showToast('เปลี่ยนที่อยู่สำหรับจัดส่งสินค้าแล้ว');
 }
 
 // ==========================================================================
@@ -6977,6 +7964,7 @@ function initPaymentCheckoutPage() {
   }
 
   renderMockControlUI(isMock);
+  renderPaymentShippingAddress();
 }
 
 function updatePaymentUIState(status, meta = {}) {
@@ -7646,6 +8634,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (document.getElementById('myProfileContainer')) {
     initMyProfilePage();
+  }
+
+  if (document.getElementById('addressesPageContainer')) {
+    initAddressesPage();
   }
 
   if (document.getElementById('otherProfileContainer')) {

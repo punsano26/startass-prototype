@@ -97,8 +97,39 @@
     <!-- Main Payment Grid: 2 Columns -->
     <div class="payment-grid-layout">
 
-      <!-- LEFT COLUMN: PromptPay QR & Real-time Status Tracker -->
+      <!-- LEFT COLUMN: Shipping Address + PromptPay QR & Real-time Status Tracker -->
       <div class="payment-main-col">
+
+        <!-- Shipping Address Card -->
+        <div class="payment-card payment-shipping-address-card" id="paymentShippingAddressCard">
+          <div class="payment-card-header payment-addr-header">
+            <h2 class="payment-card-title">
+              <i class="fa-solid fa-location-dot" style="color: var(--accent-gold);"></i>
+              <span>ที่อยู่สำหรับจัดส่งสินค้า</span>
+            </h2>
+            <div class="payment-addr-actions">
+              <button type="button" class="btn-payment-addr-action" id="btnTogglePaymentAddrPicker" onclick="togglePaymentAddressPicker()">
+                <i class="fa-solid fa-repeat"></i> เปลี่ยนที่อยู่
+              </button>
+              <button type="button" class="btn-payment-addr-action btn-payment-addr-add" onclick="openAddressFormModal(null, { onSaveRefreshPayment: true })">
+                <i class="fa-solid fa-plus"></i> เพิ่มใหม่
+              </button>
+              <a href="addresses.html" class="btn-payment-addr-link" title="ไปยังหน้าจัดการที่อยู่ทั้งหมด">
+                จัดการทั้งหมด <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+          </div>
+
+          <!-- Active Selected Shipping Address -->
+          <div class="payment-selected-address-body" id="paymentSelectedAddressBody">
+            <!-- Populated dynamically via renderPaymentShippingAddress() -->
+          </div>
+
+          <!-- Inline Collapsible Address Picker -->
+          <div class="payment-address-picker-list" id="paymentAddressSelectorList" style="display: none;">
+            <!-- Populated dynamically when user clicks 'เปลี่ยนที่อยู่' -->
+          </div>
+        </div>
 
         <!-- PromptPay QR Card (Single Payment Method) -->
         <div class="payment-card payment-promptpay-card">
@@ -412,6 +443,9 @@
     </div>
   </div>
 
+  <!-- MODAL: Address Form Modal -->
+  <div id="addressFormModalContainer"></div>
+
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -421,6 +455,7 @@
   <!-- Modal Components -->
   <script src="../components/modals/AuctionBidModal.js"></script>
   <script src="../components/modals/AuctionDetailModal.js"></script>
+  <script src="../components/modals/AddressFormModal.js"></script>
 
   <!-- Platform Core Scripts -->
   <script src="../js/main.js"></script>

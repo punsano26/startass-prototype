@@ -40,6 +40,10 @@
       activePage = 'chat';
       showSearch = false;
       showBackBtn = false;
+    } else if (path.includes('addresses.html')) {
+      activePage = 'profile';
+      showSearch = false;
+      showBackBtn = true;
     } else if (path.includes('MyProfileDetails.html') || path.includes('OtherProfileDetail.html')) {
       activePage = 'profile';
       showSearch = false;
@@ -73,6 +77,7 @@
     const ordersHref = `${opts.pagesPrefix}orders.html`;
     const chatHref = `${opts.pagesPrefix}chat.html`;
     const profileHref = `${opts.pagesPrefix}MyProfileDetails.html`;
+    const addressesHref = `${opts.pagesPrefix}addresses.html`;
     const logoSrc = `${opts.basePath}images/logo.png`;
 
     const ordersActive = opts.activePage === 'orders' ? ' active' : '';
@@ -234,6 +239,12 @@
               <a href="${profileHref}" class="profile-menu-item" style="text-decoration: none;">
                 <i class="fa-solid fa-user"></i>
                 <span>โปรไฟล์ของฉัน (My Profile)</span>
+              </a>
+            </li>
+            <li>
+              <a href="${addressesHref}" class="profile-menu-item" style="text-decoration: none;">
+                <i class="fa-solid fa-location-dot"></i>
+                <span>ที่อยู่จัดส่งของฉัน (My Addresses)</span>
               </a>
             </li>
             <li>

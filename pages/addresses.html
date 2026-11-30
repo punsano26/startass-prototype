@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>STARTASS - ที่อยู่จัดส่งของฉัน (My Addresses)</title>
+
+  <!-- Browser Tab Icon (Favicon) -->
+  <link rel="icon" type="image/png" href="../images/logo.png">
+  <link rel="shortcut icon" type="image/png" href="../images/logo.png">
+  <link rel="apple-touch-icon" href="../images/logo.png">
+
+  <!-- Google Fonts: Prompt & Kanit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <!-- Platform Stylesheet -->
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <!-- COMPONENT: Top Navbar Layout (แถบเมนูด้านบน) -->
+  <div id="appNavbarContainer"></div>
+
+  <!-- Main Addresses Page Container -->
+  <main class="container address-page-wrapper" id="addressesPageContainer">
+
+    <!-- Breadcrumb Navigation -->
+    <nav class="order-breadcrumbs" aria-label="Breadcrumb" style="margin-bottom: 16px;">
+      <a href="HomePage.html"><i class="fa-solid fa-house"></i> หน้าแรก</a>
+      <span class="crumb-sep">/</span>
+      <a href="MyProfileDetails.html">โปรไฟล์ของฉัน</a>
+      <span class="crumb-sep">/</span>
+      <span class="crumb-active">ที่อยู่จัดส่งของฉัน (My Addresses)</span>
+    </nav>
+
+    <!-- Page Header Banner -->
+    <header class="address-page-header">
+      <div class="address-header-info">
+        <div class="address-title-row">
+          <h1 class="address-page-title">
+            <i class="fa-solid fa-location-dot" style="color: var(--accent-gold);"></i>
+            <span>ที่อยู่จัดส่งของฉัน</span>
+          </h1>
+          <span class="address-count-badge" id="addressCountBadge">0 ที่อยู่</span>
+        </div>
+        <p class="address-page-subtitle">
+          จัดการที่อยู่สำหรับรับสินค้าที่ชนะการประมูล สามารถเพิ่มได้ทั้งที่อยู่บ้านและที่ทำงาน พร้อมตั้งค่าเริ่มต้นเพื่อความรวดเร็วตอนชำระเงิน
+        </p>
+      </div>
+
+      <div class="address-header-actions">
+        <button type="button" class="btn-profile-primary btn-profile-edit btn-add-address-main" onclick="openAddressFormModal()">
+          <i class="fa-solid fa-plus"></i> เพิ่มที่อยู่ใหม่
+        </button>
+      </div>
+    </header>
+
+    <!-- Filter Tabs & Search Controls -->
+    <section class="address-controls-bar" aria-label="ตัวกรองและการค้นหาที่อยู่">
+      <div class="address-filter-tabs" id="addressFilterTabs">
+        <button type="button" class="address-tab-btn active" data-filter="all" onclick="setAddressFilterTab('all')">
+          <i class="fa-solid fa-layer-group"></i>
+          <span>ทั้งหมด</span>
+          <span class="addr-tab-count" id="addrCountAll">0</span>
+        </button>
+        <button type="button" class="address-tab-btn" data-filter="home" onclick="setAddressFilterTab('home')">
+          <i class="fa-solid fa-house"></i>
+          <span>บ้าน</span>
+          <span class="addr-tab-count" id="addrCountHome">0</span>
+        </button>
+        <button type="button" class="address-tab-btn" data-filter="work" onclick="setAddressFilterTab('work')">
+          <i class="fa-solid fa-building"></i>
+          <span>ที่ทำงาน</span>
+          <span class="addr-tab-count" id="addrCountWork">0</span>
+        </button>
+      </div>
+
+      <div class="address-search-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="addressSearchInput" class="address-search-input" placeholder="ค้นหาชื่อผู้รับ, เบอร์โทร, จังหวัด หรือรายละเอียดที่อยู่..." oninput="filterAddressesSearch(this.value)" autocomplete="off">
+      </div>
+    </section>
+
+    <!-- Addresses Grid -->
+    <section class="address-cards-grid" id="addressesGrid" aria-live="polite">
+      <!-- Rendered dynamically via renderAddressesList() -->
+    </section>
+
+    <!-- Empty State -->
+    <section class="empty-state address-empty-state" id="addressesEmptyState" style="display: none;">
+      <i class="fa-solid fa-map-location-dot" style="font-size: 3rem; color: var(--accent-gold); margin-bottom: 16px;"></i>
+      <h3 style="font-size: 1.2rem; margin-bottom: 8px;">ยังไม่มีที่อยู่จัดส่งในหมวดหมู่นี้</h3>
+      <p style="color: var(--text-secondary); margin-bottom: 20px;">เพิ่มที่อยู่บ้านหรือที่ทำงานของคุณ เพื่อให้การจัดส่งสินค้าประมูลเป็นไปอย่างรวดเร็วและปลอดภัย</p>
+      <button type="button" class="btn-profile-primary btn-profile-edit" onclick="openAddressFormModal()" style="display: inline-flex;">
+        <i class="fa-solid fa-plus"></i> เพิ่มที่อยู่แรกของคุณ
+      </button>
+    </section>
+
+  </main>
+
+  <!-- COMPONENT: Address Form Modal -->
+  <div id="addressFormModalContainer"></div>
+
+  <!-- COMPONENT: Create Auction Listing Modal (for Navbar CTA) -->
+  <div id="createAuctionModalContainer"></div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Layout Components -->
+  <script src="../components/layouts/Navbar.js"></script>
+
+  <!-- Modal Components -->
+  <script src="../components/modals/AddressFormModal.js"></script>
+  <script src="../components/modals/CreateAuctionModal.js"></script>
+
+  <!-- Main JavaScript Engine -->
+  <script src="../js/main.js"></script>
+</body>
+</html>

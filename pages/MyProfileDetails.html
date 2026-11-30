@@ -60,6 +60,10 @@
                 <i class="fa-solid fa-building-columns"></i>
                 <span id="myProfileBankPillText">KBANK: 089-2-94819-0</span>
               </span>
+              <a href="addresses.html" class="profile-address-pill" id="myProfileAddressPill" title="จัดการที่อยู่จัดส่ง" style="text-decoration: none;">
+                <i class="fa-solid fa-location-dot"></i>
+                <span id="myProfileAddressPillText">กรุงเทพมหานคร (ค่าเริ่มต้น)</span>
+              </a>
             </div>
 
             <p class="profile-bio-text" id="myProfileBio">
@@ -80,37 +84,69 @@
       </div>
     </section>
 
-    <!-- Linked Bank Account for Payment Payouts Card -->
-    <section class="profile-bank-card" id="myProfileBankCard">
-      <div class="profile-bank-card-content">
-        <div class="profile-bank-badge-box" id="profileBankBadgeBox">
-          <div class="bank-logo-badge" id="profileBankLogoBadge">KBANK</div>
-        </div>
-        <div class="profile-bank-info">
-          <div class="profile-bank-title-row">
-            <span class="profile-bank-name" id="profileBankDisplayName">ธนาคารกสิกรไทย (Kasikornbank)</span>
+    <!-- Linked Bank Account & Default Shipping Address Cards Grid -->
+    <section class="profile-account-cards-grid">
+      <!-- Linked Bank Account for Payment Payouts Card -->
+      <div class="profile-bank-card" id="myProfileBankCard">
+        <div class="profile-bank-card-content">
+          <div class="profile-bank-badge-box" id="profileBankBadgeBox">
+            <div class="bank-logo-badge" id="profileBankLogoBadge">KBANK</div>
           </div>
-          <div class="profile-bank-details-row">
-            <div class="profile-bank-field">
-              <span class="bank-field-label">เลขที่บัญชี:</span>
-              <div class="profile-bank-acc-wrap">
-                <strong class="bank-field-value bank-acc-num" id="profileBankAccNumber">089-2-94819-0</strong>
-                <button type="button" class="btn-copy-acc-mini" onclick="copyBankAccount(event)" title="คัดลอกเลขที่บัญชี">
-                  <i class="fa-regular fa-copy"></i>
-                </button>
+          <div class="profile-bank-info">
+            <div class="profile-bank-title-row">
+              <span class="profile-bank-name" id="profileBankDisplayName">ธนาคารกสิกรไทย (Kasikornbank)</span>
+            </div>
+            <div class="profile-bank-details-row">
+              <div class="profile-bank-field">
+                <span class="bank-field-label">เลขที่บัญชี:</span>
+                <div class="profile-bank-acc-wrap">
+                  <strong class="bank-field-value bank-acc-num" id="profileBankAccNumber">089-2-94819-0</strong>
+                  <button type="button" class="btn-copy-acc-mini" onclick="copyBankAccount(event)" title="คัดลอกเลขที่บัญชี">
+                    <i class="fa-regular fa-copy"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="profile-bank-field">
+                <span class="bank-field-label">ชื่อเจ้าของบัญชี:</span>
+                <strong class="bank-field-value" id="profileBankAccountName">Alexander Sterling</strong>
               </div>
             </div>
-            <div class="profile-bank-field">
-              <span class="bank-field-label">ชื่อเจ้าของบัญชี:</span>
-              <strong class="bank-field-value" id="profileBankAccountName">Alexander Sterling</strong>
-            </div>
           </div>
         </div>
+        <div class="profile-bank-card-actions">
+          <button type="button" class="btn-profile-edit-bank" onclick="openManageBankModal()">
+            <i class="fa-solid fa-pen-to-square"></i> จัดการบัญชีธนาคาร
+          </button>
+        </div>
       </div>
-      <div class="profile-bank-card-actions">
-        <button type="button" class="btn-profile-edit-bank" onclick="openManageBankModal()">
-          <i class="fa-solid fa-pen-to-square"></i> จัดการบัญชีธนาคาร
-        </button>
+
+      <!-- Default Shipping Address Card -->
+      <div class="profile-address-card" id="myProfileAddressCard">
+        <div class="profile-address-card-content">
+          <div class="profile-address-badge-row">
+            <span class="address-type-badge type-home" id="profileAddrTypeBadge">
+              <i class="fa-solid fa-house"></i> บ้าน
+            </span>
+            <span class="address-default-badge" id="profileAddrDefaultBadge">
+              <i class="fa-solid fa-star"></i> ที่อยู่จัดส่งเริ่มต้น
+            </span>
+          </div>
+          <div class="profile-address-info" id="profileAddrInfoContainer">
+            <div class="profile-address-recipient-row">
+              <strong class="profile-addr-name" id="profileAddrFullName">Alexander Sterling</strong>
+              <span class="profile-addr-phone" id="profileAddrPhone"><i class="fa-solid fa-phone"></i> 089-294-8190</span>
+            </div>
+            <p class="profile-addr-full-text" id="profileAddrFullText">
+              กำลังโหลดข้อมูลที่อยู่เริ่มต้น...
+            </p>
+            <p class="profile-addr-landmark" id="profileAddrLandmark" style="display: none;"></p>
+          </div>
+        </div>
+        <div class="profile-bank-card-actions profile-address-card-actions">
+          <a href="addresses.html" class="btn-profile-edit-bank btn-profile-manage-addr" style="text-decoration: none;">
+            <i class="fa-solid fa-location-dot"></i> จัดการที่อยู่
+          </a>
+        </div>
       </div>
     </section>
 
